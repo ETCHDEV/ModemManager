@@ -20,6 +20,7 @@
 #include <string.h>
 
 #include <ModemManager.h>
+#include <ModemManager-tags.h>
 #define _LIBMM_INSIDE_MM
 #include <libmm-glib.h>
 
@@ -246,13 +247,16 @@ mm_device_grab_port (MMDevice       *self,
         return FALSE;
     }
     if (!g_strcmp0 ("net", mm_kernel_device_get_subsystem (kernel_port)) &&
-        mm_kernel_device_get_wwandev_sysfs_path (kernel_port)) {
+        mm_kernel_device_get_wwandev_sysfs_path (kernel_port) &&
+        !mm_kernel_device_get_property_as_boolean (kernel_port, ID_MM_PORT_WWAN_STATIC_LINK)) {
         /* This is a wwan netdevice, possibly a multiplexed one.
          * Multiplexed wwan netdevices do not have a lower device, so they won't fall in the
          * previous check verified for virtual ports, but require the same management.
          * However, we need to make sure that the arrived netdevice is not the default one that
          * instead requires the standard flow: for doing this we check that the name of the
-         * arrived netdevice is not the default one, found in the wwandev_sysfs_path */
+         * arrived netdevice is not the default one, found in the wwandev_sysfs_path.
+         * The ones with the static link tag exist independently of us, so they also
+         * require the standard flow. */
         if (!g_strstr_len (mm_kernel_device_get_wwandev_sysfs_path (kernel_port),
                            -1,
                            mm_kernel_device_get_name (kernel_port))) {

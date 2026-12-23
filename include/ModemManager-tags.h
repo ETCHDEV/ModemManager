@@ -113,6 +113,18 @@
 #define ID_MM_PORT_IGNORE "ID_MM_PORT_IGNORE"
 
 /**
+ * ID_MM_PORT_WWAN_STATIC_LINK:
+ *
+ * This is a port-specific tag applied to network interfaces of a WWAN device
+ * that have been created for all the contexts of the modem before ModemManager
+ * uses them. They are data ports of the modem from the beginning, instead of
+ * links that ModemManager has to set up when connecting.
+ *
+ * Since: 1.26
+ */
+#define ID_MM_PORT_WWAN_STATIC_LINK "ID_MM_PORT_WWAN_STATIC_LINK"
+
+/**
  * ID_MM_PORT_TYPE_AT_PRIMARY:
  *
  * This is a port-specific tag applied to TTYs that we know in advance
