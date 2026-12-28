@@ -2307,7 +2307,8 @@ initialize_port_type_hints (MMPortProbe *self)
                        !g_strcmp0 (type, "LOOPBACK") ||
                        !g_strcmp0 (type, "RCS") ||
                        !g_strcmp0 (type, "WFC") ||
-                       !g_strcmp0 (type, "GNSS")) {
+                       !g_strcmp0 (type, "GNSS") ||
+                       !g_strcmp0 (type, "GNSS-DUMP")) {
                 /* Channels of the Samsung modems that carry their own framing
                  * and belong to other daemons. Without a hint these fall
                  * through to generic AT probing, which takes messages from
