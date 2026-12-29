@@ -4515,6 +4515,38 @@ load_sim_slots_ready (MMSitClient  *client,
     load_sim_slots_apply (self, task, &status);
 }
 
+/*
+ * An eSIM without profiles is as good as an empty slot, see
+ * load_unlock_required_ready(). Only hide it next to a stack that does have a
+ * card, though: that one is needed to notice when a profile or card arrives.
+ */
+static gboolean
+stack_is_unused_esim (const MMSitSimSlotStatus *status,
+                      guint                     stack)
+{
+    gboolean empty_esim = FALSE;
+    gboolean other_card = FALSE;
+    guint    i, j;
+
+    for (i = 0; i < status->slot_count; i++) {
+        const MMSitSimSlot *slot = &status->slots[i];
+
+        if (slot->card_state != 1)
+            continue;
+        for (j = 0; j < slot->port_count; j++) {
+            const MMSitSimPort *port = &slot->ports[j];
+
+            if (port->state != 1)
+                continue;
+            if (port->logical_slot_id != stack)
+                other_card |= port->iccid_len > 0;
+            else if (slot->eid_len && !port->iccid_len)
+                empty_esim = TRUE;
+        }
+    }
+    return empty_esim && other_card;
+}
+
 static void
 load_sim_slots_apply (MMBroadbandModemSamsungSit *self,
                       GTask                      *task,
@@ -4614,6 +4646,17 @@ load_sim_slots_apply (MMBroadbandModemSamsungSit *self,
         g_task_return_new_error (task, MM_CORE_ERROR, MM_CORE_ERROR_FAILED,
                                  "SIT slot status has no mapping for logical stack %d",
                                  MAX (self->priv->logical_stack, 0));
+        g_object_unref (task);
+        return;
+    }
+
+    if (stack_is_unused_esim (&status, (guint) MAX (self->priv->logical_stack, 0))) {
+        mm_obj_info (self, "the eSIM on logical stack %d has no profile; "
+                     "withdrawing this modem rather than exporting a failed one",
+                     MAX (self->priv->logical_stack, 0));
+        mm_base_modem_set_valid (MM_BASE_MODEM (self), FALSE);
+        g_task_return_new_error (task, MM_CORE_ERROR, MM_CORE_ERROR_WRONG_SIM_STATE,
+                                 "eSIM without profiles");
         g_object_unref (task);
         return;
     }
