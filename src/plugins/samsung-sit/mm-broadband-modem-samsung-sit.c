@@ -514,9 +514,20 @@ update_ps_registration (MMBroadbandModemSamsungSit *self,
      */
     /* Install VoPS before publishing REGISTERED: its state notification may
      * start IMS immediately, even before the next signal/RAT indication.
+     *
+     * The radio can be registered while the modem is not enabled: it stays on
+     * when the modem is disabled, and it can attach before enabling is done.
+     * The next state change would stop an IMS started then, and the real start
+     * would have to wait for the provisioning floor. The core ignores such a
+     * registration too, and checks again once the modem is enabled.
      */
-    if (self->priv->ims)
-        mm_sit_ims_update_registration (self->priv->ims, registration);
+    if (self->priv->ims) {
+        MMModemState modem_state = MM_MODEM_STATE_UNKNOWN;
+
+        g_object_get (self, MM_IFACE_MODEM_STATE, &modem_state, NULL);
+        if (!registration->registered || modem_state >= MM_MODEM_STATE_ENABLED)
+            mm_sit_ims_update_registration (self->priv->ims, registration);
+    }
 
     if (self->priv->endc_available != registration->endc_available ||
         self->priv->dcnr_restricted != registration->dcnr_restricted) {
