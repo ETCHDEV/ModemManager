@@ -4050,6 +4050,29 @@ parity_ready (MMSitClient  *client,
 }
 
 static void
+power_up_modes_ready (MMIfaceModem *iface,
+                      GAsyncResult *res,
+                      GTask        *task)
+{
+    g_autoptr(MmGdbusModemSkeleton) skeleton = NULL;
+    g_autoptr(GError)               error = NULL;
+    MMModemMode                     allowed;
+    MMModemMode                     preferred;
+
+    if (!MM_IFACE_MODEM_GET_IFACE (iface)->load_current_modes_finish (iface, res, &allowed,
+                                                                      &preferred, &error))
+        mm_obj_warn (iface, "couldn't load the allowed modes after the power-up: %s", error->message);
+    else {
+        g_object_get (iface, MM_IFACE_MODEM_DBUS_SKELETON, &skeleton, NULL);
+        if (skeleton)
+            mm_gdbus_modem_set_current_modes (MM_GDBUS_MODEM (skeleton),
+                                              g_variant_new ("(uu)", allowed, preferred));
+    }
+    g_task_return_boolean (task, TRUE);
+    g_object_unref (task);
+}
+
+static void
 parity_step (GTask *task, MMSitBootPhase phase)
 {
     MMBroadbandModemSamsungSit *self = MM_BROADBAND_MODEM_SAMSUNG_SIT (g_task_get_source_object (task));
@@ -4092,8 +4115,12 @@ parity_step (GTask *task, MMSitBootPhase phase)
             if (self->priv->ims)
                 mm_sit_ims_reevaluate (self->priv->ims);
             arm_search_watchdog (self);
-            g_task_return_boolean (task, TRUE);
-            g_object_unref (task);
+            /* The sequence set the allowed modes, and the core loaded them
+             * before that. It would show the old ones, and do nothing when the
+             * user chooses those again. */
+            MM_IFACE_MODEM_GET_IFACE (self)->load_current_modes (MM_IFACE_MODEM (self),
+                                                                 (GAsyncReadyCallback) power_up_modes_ready,
+                                                                 task);
         }
         return;
     }
